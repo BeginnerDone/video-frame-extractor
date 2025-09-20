@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>视频帧提取工具 - Video Frame Extractor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(40, 44, 52, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 107, 53, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 107, 53, 0.2);
+            max-width: 900px;
+            width: 90%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #ff6b35, transparent);
+            opacity: 0.6;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #ffffff;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #ff6b35, #f7931e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            color: #cccccc;
+            font-size: 1.1em;
+        }
+
+        .upload-area {
+            border: 3px dashed rgba(255, 107, 53, 0.5);
+            border-radius: 15px;
+            padding: 60px 20px;
+            text-align: center;
+            background: rgba(255, 107, 53, 0.05);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            margin-bottom: 40px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-area::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            background: radial-gradient(circle, rgba(255, 107, 53, 0.1) 0%, transparent 70%);
+            transform: translate(-50%, -50%);
+            transition: all 0.3s ease;
+            border-radius: 50%;
+        }
+
+        .upload-area:hover::before {
+            width: 200px;
+            height: 200px;
+        }
+
+        .upload-area:hover {
+            border-color: #ff6b35;
+            background-color: #3a3a3a;
+        }
+
+        .upload-area.dragover {
+            border-color: #ff6b35;
+            background-color: #404040;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            color: #ff6b35;
+            margin-bottom: 15px;
+        }
+
+        .upload-text {
+            color: #ffffff;
+            font-size: 1.2em;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            color: #cccccc;
+            font-size: 0.9em;
+        }
+
+        .video-container {
+            display: none;
+            margin-bottom: 30px;
+        }
+
+        .video-wrapper {
+            position: relative;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        video {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .controls {
+            background: rgba(30, 34, 42, 0.8);
+            border-radius: 15px;
+            padding: 30px;
+            margin-top: 40px;
+            border: 1px solid rgba(255, 107, 53, 0.1);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+
+        .control-section {
+            margin-bottom: 25px;
+        }
+
+        .control-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .control-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #e1e5e9;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .time-control {
+            margin-bottom: 20px;
+        }
+
+        .time-control label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+        .time-input-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .time-input {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #555;
+            border-radius: 8px;
+            font-size: 1em;
+            background: #2a2a2a;
+            color: #ffffff;
+            transition: border-color 0.3s ease;
+        }
+
+        .time-input:focus {
+            outline: none;
+            border-color: #ff6b35;
+        }
+
+        .time-display {
+            color: #cccccc;
+            font-size: 0.9em;
+            font-family: 'Monaco', 'Menlo', monospace;
+            background: #1a1a1a;
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #555;
+            min-width: 120px;
+            text-align: center;
+        }
+
+        .slider-container {
+            position: relative;
+            margin: 15px 0;
+        }
+
+        .time-slider {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: transparent;
+            outline: none;
+            cursor: pointer;
+            position: relative;
+            z-index: 2;
+        }
+
+        .time-slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ff6b35;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+            transition: transform 0.2s ease;
+        }
+
+        .time-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .time-slider::-webkit-slider-track {
+            background: #555;
+            border-radius: 4px;
+            height: 8px;
+        }
+
+        .slider-marks {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 8px;
+            background: #555;
+            border-radius: 4px;
+            z-index: 1;
+        }
+
+        .slider-mark {
+            position: absolute;
+            top: -2px;
+            width: 2px;
+            height: 12px;
+            background: #777;
+            border-radius: 1px;
+        }
+
+        .slider-mark.major {
+            height: 16px;
+            top: -4px;
+            background: #999;
+            width: 3px;
+        }
+
+        .slider-mark-label {
+            position: absolute;
+            top: 20px;
+            font-size: 0.7em;
+            color: #999;
+            transform: translateX(-50%);
+            white-space: nowrap;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #ff6b35, #f7931e);
+            color: white;
+            border: 1px solid #ff6b35;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 107, 53, 0.4);
+        }
+
+        .btn-secondary {
+            background: #555;
+            color: white;
+            border: 1px solid #666;
+        }
+
+        .btn-secondary:hover {
+            background: #666;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(85, 85, 85, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .preview-area {
+            display: none;
+            margin-top: 30px;
+            text-align: center;
+        }
+
+        .preview-canvas {
+            max-width: 100%;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin-bottom: 20px;
+        }
+
+        .download-info {
+            background: rgba(30, 34, 42, 0.6);
+            border-radius: 12px;
+            padding: 25px;
+            margin-top: 30px;
+            border-left: 4px solid #ff6b35;
+            color: #b8c5d1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .download-info::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, #ff6b35, transparent);
+            opacity: 0.5;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .button-group {
+                flex-direction: column;
+            }
+            
+            .btn {
+                min-width: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎬 视频帧提取工具</h1>
+            <p>轻松提取视频中的任意帧，获取高清壁纸</p>
+        </div>
+
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📁</div>
+            <div class="upload-text">点击或拖拽视频文件到这里</div>
+            <div class="upload-hint">支持 MP4, AVI, MOV, WebM 等格式</div>
+            <input type="file" id="fileInput" class="file-input" accept="video/*">
+        </div>
+
+        <div class="video-container" id="videoContainer">
+            <div class="video-wrapper">
+                <video id="videoPlayer" controls></video>
+            </div>
+            
+            <div class="controls">
+                <div class="control-section">
+                    <label class="control-label" for="timeInput">时间控制</label>
+                    <div class="time-input-group">
+                        <input type="text" id="timeInput" class="time-input" placeholder="mm:ss 或 秒数，例如: 01:30 或 90">
+                        <div class="time-display" id="timeDisplay">00:00 / 00:00</div>
+                    </div>
+                </div>
+                
+                <div class="control-section">
+                    <label class="control-label">时间轴导航</label>
+                    <div class="slider-container">
+                        <input type="range" id="timeSlider" class="time-slider" min="0" max="100" value="0">
+                        <div class="slider-marks" id="sliderMarks"></div>
+                    </div>
+                    <div style="font-size: 0.8em; color: #999; margin-top: 8px; text-align: center;">
+                        使用 ← → 箭头键进行逐帧控制
+                    </div>
+                </div>
+                
+                <div class="control-section">
+                    <label class="control-label">帧捕获操作</label>
+                    <div class="button-group">
+                        <button class="btn btn-primary" id="captureBtn">📸 捕获当前帧</button>
+                        <button class="btn btn-secondary" id="resetBtn">🔄 重新选择视频</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="preview-area" id="previewArea">
+            <h3>预览图片</h3>
+            <canvas id="previewCanvas" class="preview-canvas"></canvas>
+            <div class="button-group">
+                <button class="btn btn-primary" id="downloadBtn">💾 下载图片</button>
+            </div>
+            <div class="download-info">
+                💡 提示: 图片将以原视频分辨率保存，确保最佳质量
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class VideoFrameExtractor {
+            constructor() {
+                this.video = document.getElementById('videoPlayer');
+                this.canvas = document.getElementById('previewCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.fileInput = document.getElementById('fileInput');
+                this.uploadArea = document.getElementById('uploadArea');
+                this.videoContainer = document.getElementById('videoContainer');
+                this.previewArea = document.getElementById('previewArea');
+                this.timeInput = document.getElementById('timeInput');
+                this.timeSlider = document.getElementById('timeSlider');
+                this.timeDisplay = document.getElementById('timeDisplay');
+                this.sliderMarks = document.getElementById('sliderMarks');
+                this.captureBtn = document.getElementById('captureBtn');
+                this.downloadBtn = document.getElementById('downloadBtn');
+                this.resetBtn = document.getElementById('resetBtn');
+                
+                this.currentImageData = null;
+                this.init();
+            }
+
+            init() {
+                this.setupEventListeners();
+            }
+
+            setupEventListeners() {
+                // 文件上传
+                this.uploadArea.addEventListener('click', () => this.fileInput.click());
+                this.fileInput.addEventListener('change', (e) => this.handleFileSelect(e));
+                
+                // 拖拽上传
+                this.uploadArea.addEventListener('dragover', (e) => this.handleDragOver(e));
+                this.uploadArea.addEventListener('dragleave', (e) => this.handleDragLeave(e));
+                this.uploadArea.addEventListener('drop', (e) => this.handleDrop(e));
+                
+                // 视频控制
+                this.video.addEventListener('loadedmetadata', () => this.handleVideoLoaded());
+                this.video.addEventListener('timeupdate', () => this.updateTimeControls());
+                this.timeInput.addEventListener('input', () => this.seekToTime());
+                this.timeInput.addEventListener('keypress', (e) => this.handleTimeInputKeypress(e));
+                this.timeSlider.addEventListener('input', () => this.seekToTimeFromSlider());
+                
+                // 快捷键支持
+                document.addEventListener('keydown', (e) => this.handleKeydown(e));
+                
+                // 按钮事件
+                this.captureBtn.addEventListener('click', () => this.captureFrame());
+                this.downloadBtn.addEventListener('click', () => this.downloadImage());
+                this.resetBtn.addEventListener('click', () => this.reset());
+            }
+
+            handleFileSelect(event) {
+                const file = event.target.files[0];
+                if (file && file.type.startsWith('video/')) {
+                    this.loadVideo(file);
+                }
+            }
+
+            handleDragOver(event) {
+                event.preventDefault();
+                this.uploadArea.classList.add('dragover');
+            }
+
+            handleDragLeave(event) {
+                event.preventDefault();
+                this.uploadArea.classList.remove('dragover');
+            }
+
+            handleDrop(event) {
+                event.preventDefault();
+                this.uploadArea.classList.remove('dragover');
+                
+                const files = event.dataTransfer.files;
+                if (files.length > 0 && files[0].type.startsWith('video/')) {
+                    this.loadVideo(files[0]);
+                }
+            }
+
+            loadVideo(file) {
+                const url = URL.createObjectURL(file);
+                this.video.src = url;
+                this.uploadArea.style.display = 'none';
+                this.videoContainer.style.display = 'block';
+            }
+
+            handleVideoLoaded() {
+                const duration = this.video.duration;
+                this.timeSlider.max = duration;
+                this.timeInput.value = '';
+                this.timeSlider.value = 0;
+                this.updateTimeDisplay();
+                this.generateSliderMarks();
+            }
+
+            generateSliderMarks() {
+                const duration = this.video.duration;
+                if (!duration) return;
+
+                this.sliderMarks.innerHTML = '';
+                
+                // 计算合适的间隔
+                let interval = 10; // 默认10秒间隔
+                if (duration > 300) interval = 30; // 5分钟以上用30秒间隔
+                if (duration > 1800) interval = 60; // 30分钟以上用1分钟间隔
+                if (duration > 3600) interval = 300; // 1小时以上用5分钟间隔
+
+                for (let time = 0; time <= duration; time += interval) {
+                    const percentage = (time / duration) * 100;
+                    const mark = document.createElement('div');
+                    mark.className = time % (interval * 6) === 0 ? 'slider-mark major' : 'slider-mark';
+                    mark.style.left = `${percentage}%`;
+                    
+                    // 为主要刻度添加标签
+                    if (time % (interval * 6) === 0 || time === duration) {
+                        const label = document.createElement('div');
+                        label.className = 'slider-mark-label';
+                        label.style.left = `${percentage}%`;
+                        label.textContent = this.formatTime(time);
+                        mark.appendChild(label);
+                    }
+                    
+                    this.sliderMarks.appendChild(mark);
+                }
+            }
+
+            updateTimeControls() {
+                const currentTime = this.video.currentTime;
+                this.timeSlider.value = currentTime;
+                this.updateTimeDisplay();
+            }
+
+            updateTimeDisplay() {
+                const currentTime = this.video.currentTime || 0;
+                const duration = this.video.duration || 0;
+                const currentFormatted = this.formatTime(currentTime);
+                const durationFormatted = this.formatTime(duration);
+                this.timeDisplay.textContent = `${currentFormatted} / ${durationFormatted}`;
+            }
+
+            formatTime(seconds) {
+                const mins = Math.floor(seconds / 60);
+                const secs = Math.floor(seconds % 60);
+                return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            }
+
+            parseTimeInput(input) {
+                if (!input) return 0;
+                
+                // 如果是纯数字，当作秒数处理
+                if (/^\d+(\.\d+)?$/.test(input)) {
+                    return parseFloat(input);
+                }
+                
+                // 解析 mm:ss 格式
+                const timeMatch = input.match(/^(\d{1,2}):(\d{2})$/);
+                if (timeMatch) {
+                    const minutes = parseInt(timeMatch[1]);
+                    const seconds = parseInt(timeMatch[2]);
+                    return minutes * 60 + seconds;
+                }
+                
+                return 0;
+            }
+
+            seekToTime() {
+                const time = this.parseTimeInput(this.timeInput.value);
+                if (time >= 0 && time <= this.video.duration) {
+                    this.video.currentTime = time;
+                }
+            }
+
+            handleTimeInputKeypress(event) {
+                if (event.key === 'Enter') {
+                    this.seekToTime();
+                    this.timeInput.blur();
+                }
+            }
+
+            seekToTimeFromSlider() {
+                const time = parseFloat(this.timeSlider.value);
+                this.video.currentTime = time;
+            }
+
+            handleKeydown(event) {
+                // 只在视频加载后且焦点不在输入框时响应快捷键
+                if (!this.video.duration || document.activeElement === this.timeInput) {
+                    return;
+                }
+
+                switch(event.key) {
+                    case 'ArrowLeft':
+                        event.preventDefault();
+                        this.video.currentTime = Math.max(0, this.video.currentTime - 1);
+                        break;
+                    case 'ArrowRight':
+                        event.preventDefault();
+                        this.video.currentTime = Math.min(this.video.duration, this.video.currentTime + 1);
+                        break;
+                    case ' ':
+                        event.preventDefault();
+                        if (this.video.paused) {
+                            this.video.play();
+                        } else {
+                            this.video.pause();
+                        }
+                        break;
+                }
+            }
+
+            captureFrame() {
+                if (!this.video.videoWidth || !this.video.videoHeight) {
+                    alert('视频尚未加载完成，请稍候再试');
+                    return;
+                }
+
+                // 设置canvas尺寸为视频原始尺寸
+                this.canvas.width = this.video.videoWidth;
+                this.canvas.height = this.video.videoHeight;
+                
+                // 绘制当前帧到canvas
+                this.ctx.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
+                
+                // 获取图像数据
+                this.currentImageData = this.canvas.toDataURL('image/png');
+                
+                // 显示预览
+                this.previewArea.style.display = 'block';
+                
+                // 滚动到预览区域
+                this.previewArea.scrollIntoView({ behavior: 'smooth' });
+            }
+
+            downloadImage() {
+                if (!this.currentImageData) {
+                    alert('请先捕获一帧图像');
+                    return;
+                }
+
+                const link = document.createElement('a');
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+                const currentTime = this.video.currentTime.toFixed(1);
+                
+                link.download = `video-frame-${currentTime}s-${timestamp}.png`;
+                link.href = this.currentImageData;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+
+            reset() {
+                this.video.src = '';
+                this.uploadArea.style.display = 'block';
+                this.videoContainer.style.display = 'none';
+                this.previewArea.style.display = 'none';
+                this.fileInput.value = '';
+                this.currentImageData = null;
+            }
+        }
+
+        // 初始化应用
+        document.addEventListener('DOMContentLoaded', () => {
+            new VideoFrameExtractor();
+        });
+    </script>
+</body>
+</html>
